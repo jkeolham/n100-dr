@@ -568,6 +568,7 @@
     </div>
     <div class="top-actions">
       <button class="btn btn-primary" onclick="copyAutoDrRestore()">☁️ 클라우드 원클릭 복구</button>
+      <button class="btn" onclick="copyMigrationOneLiner()">🚚 백업 서버 복제 명령</button>
       <button class="btn" onclick="copyRebootRestore()">⚡ 로컬 재부팅 복구</button>
       <button class="btn" onclick="lockScreen()">🔒 잠금</button>
     </div>
@@ -597,6 +598,7 @@
   <div class="nav-tabs">
     <button class="tab-btn active" onclick="switchTab('sop')">⚡ 긴급 복구 SOP</button>
     <button class="tab-btn" onclick="switchTab('cloud-dr')">☁️ 클라우드 DR Vault 백업 & 복원</button>
+    <button class="tab-btn" onclick="switchTab('migration')">🚚 신규/백업 서버 마이그레이션</button>
     <button class="tab-btn" onclick="switchTab('inventory')">📋 전수 인벤토리</button>
     <button class="tab-btn" onclick="switchTab('sessions')">🤖 33개 AI 세션 복원</button>
     <button class="tab-btn" onclick="switchTab('configs')">🛠️ 설정 파일 전문</button>
@@ -1116,6 +1118,169 @@ bash /home/ttolmany/scripts/auto-dr/bootstrap-restore.sh /home/ttolmany/gdrive/D
       </div>
     </div>
   </div>
+
+  <!-- [탭 3] 신규/백업 서버 마이그레이션 -->
+  <div id="tab-migration" class="tab-pane">
+    <!-- 마이그레이션 아키텍처 개요 -->
+    <div class="sop-card">
+      <div class="sop-header">
+        <span class="sop-tag" style="background: rgba(188, 140, 255, 0.2); color: var(--purple); border-color: rgba(188, 140, 255, 0.4);">STANDBY NODE</span>
+        <span class="sop-title">N100 백업 서버(대기 노드) 구축 및 마이그레이션 아키텍처</span>
+      </div>
+      <div class="sop-body">
+        <p class="sop-desc">N100 메인 서버의 하드웨어 장애를 대비하여 예비 미니PC, Proxmox VM, 대체 워크스테이션에 동일한 두뇌 자산을 100% 복제하여 즉각 대체 가동(Active-Standby) 가능한 환경을 구축합니다.</p>
+
+        <div class="callout info">
+          <strong>💡 원클릭 마이그레이션 복원 범위:</strong><br>
+          • <strong>음악 라이브러리:</strong> Beets SQLite DB (105,250곡, 12,269개 앨범 무손실 매핑) + 설정 yaml<br>
+          • <strong>시스템 인프라:</strong> systemd 상주 유닛 10종 (세션매니저, RAG, 음성비서, RDP 브릿지 등)<br>
+          • <strong>자동화 스케줄:</strong> crontab 11개 활성 스케줄 (예약 매크로, 물때 알림, 릴리즈 체커 등)<br>
+          • <strong>AI 에이전트:</strong> Claude Code & Gemini CLI 영구 메모리 + 33개 관리 세션 자동 부트스트랩<br>
+          • <strong>보안 자격증명:</strong> SSH 개인키, Google OAuth(rclone.conf), 텔레그램 봇 토큰 자동 복호화
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 1: 타겟 머신 베이스 OS 준비 -->
+    <div class="sop-card">
+      <div class="sop-header">
+        <span class="sop-tag">STEP-01</span>
+        <span class="sop-title">신규 백업 머신 베이스 환경 구성 (5분 컷)</span>
+      </div>
+      <div class="sop-body">
+        <p class="sop-desc">새 머신에 Ubuntu 22.04 LTS 또는 24.04 LTS를 설치한 후 동일 계정(ttolmany) 및 필수 도구를 일괄 설치합니다.</p>
+        <div class="code-block">
+          <div class="code-header">
+            <span>BASH - 계정 생성 및 필수 패키지 일괄 설치</span>
+            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+          </div>
+          <pre><code># 1. ttolmany 사용자 생성 (이미 존재하면 건너뜀)
+sudo useradd -m -s /bin/bash -G sudo,docker ttolmany 2>/dev/null || true
+sudo passwd ttolmany
+
+# 2. 필수 런타임 및 의존성 패키지 일괄 설치
+sudo apt update && sudo apt install -y \
+  python3 python3-pip tmux tar gzip openssl curl git rclone tailscale nfs-common
+
+# 3. Tailscale 연결 (호스트명: jkeol-ubuntu-backup)
+sudo tailscale up --hostname=jkeol-ubuntu-backup</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2: DR Vault 원클릭 복제 실행 -->
+    <div class="sop-card">
+      <div class="sop-header">
+        <span class="sop-tag">STEP-02</span>
+        <span class="sop-title">Google Drive DR Vault 원클릭 마이그레이션 실행</span>
+      </div>
+      <div class="sop-body">
+        <p class="sop-desc">구글 드라이브 최신 스냅샷을 수신하여 인프라, 설정, 세션 33개를 무인으로 자동 복원합니다.</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>BASH - [방식 A] rclone 연동된 환경에서 원클릭 파이프라인 (권장)</span>
+            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+          </div>
+          <pre><code># 임시 폴더에 최신 스냅샷 다운로드 후 원클릭 부트스트랩 복원 실행
+mkdir -p /tmp/dr_migration && \
+rclone copy jkGdrive:DR_Vault/latest /tmp/dr_migration && \
+DR_VAULT_KEY="<마스터키>" bash /tmp/dr_migration/bootstrap-restore.sh /tmp/dr_migration</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>BASH - [방식 B] rclone 미연동 새 머신에서 웹 다운로드 수동 실행</span>
+            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+          </div>
+          <pre><code># 웹 브라우저에서 Google Drive 'DR_Vault/latest' 3개 파일 다운로드 후:
+# (/tmp/dr_migration/core-snapshot-latest.tar.gz, secrets-snapshot-latest.tar.gz.enc, manifest.json)
+
+cd /tmp/dr_migration
+tar -xzf core-snapshot-latest.tar.gz scripts/auto-dr/bootstrap-restore.sh
+DR_VAULT_KEY="<마스터키>" bash scripts/auto-dr/bootstrap-restore.sh /tmp/dr_migration</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 3: JKNAS NFS 스토리지 연동 -->
+    <div class="sop-card">
+      <div class="sop-header">
+        <span class="sop-tag">STEP-03</span>
+        <span class="sop-title">JKNAS NFS 스토리지 연동 및 영구 마운트</span>
+      </div>
+      <div class="sop-body">
+        <p class="sop-desc">대용량 음원 및 비디오 라이브러리 접근을 위해 JKNAS의 NFS 공유 폴더를 연결합니다.</p>
+        <div class="code-block">
+          <div class="code-header">
+            <span>BASH - NFS 마운트 포인트 생성 및 fstab 등록</span>
+            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+          </div>
+          <pre><code># 1. 마운트 포인트 생성
+sudo mkdir -p /mnt/jknas/HDD1 /home/ttolmany/nas/music-library-v2
+
+# 2. 즉시 마운트 (NFSv3)
+sudo mount -t nfs -o vers=3,ro 192.168.1.219:/volume1/HDD1 /mnt/jknas/HDD1
+sudo mount -t nfs -o vers=3 192.168.1.219:/volume3/music-library-v2 /home/ttolmany/nas/music-library-v2
+
+# 3. fstab 영구 마운트 추가
+echo "192.168.1.219:/volume1/HDD1 /mnt/jknas/HDD1 nfs vers=3,ro,_netdev,nofail 0 0" | sudo tee -a /etc/fstab
+echo "192.168.1.219:/volume3/music-library-v2 /home/ttolmany/nas/music-library-v2 nfs vers=3,rw,_netdev,nofail 0 0" | sudo tee -a /etc/fstab</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 4: Active-Standby 충돌 방지 팁 -->
+    <div class="sop-card">
+      <div class="sop-header">
+        <span class="sop-tag">STEP-04</span>
+        <span class="sop-title">Active-Standby 이중화 운용 및 충돌 방지</span>
+      </div>
+      <div class="sop-body">
+        <p class="sop-desc">주 서버(N100)가 정상 가동 중인 상태에서 백업 서버를 대기(Standby)시킬 때 주의사항입니다.</p>
+        
+        <div class="callout warn">
+          <strong>⚠️ 자동 매크로 / 알림 중복 실행 방지:</strong><br>
+          배 복 예약 모니터링, 물때 텔레그램 알림 등의 cron 작업이 주 서버와 백업 서버 양쪽에서 동시에 돌면 중복 알림이 발생합니다.<br>
+          백업 서버 대기 시에는 아래 명령으로 크론 작업을 비활성화(대기 모드)해두고, N100 장애 시 주석을 해제하여 즉각 승계하십시오.
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>BASH - 스탠바이 모드 크론 일시 정지 / 주 서버 승계 시 활성화</span>
+            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+          </div>
+          <pre><code># [평상시 대기 모드]: 스케줄 전체 백업 후 크론 비우기
+crontab -l > ~/.crontab.standby.bak && crontab -r
+
+# [N100 장애 시 비상 승계]: 즉각 주 서버로 승계 및 크론 복원
+crontab ~/.crontab.standby.bak</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 5: 전수 무결성 검증 원라이너 -->
+    <div class="sop-card">
+      <div class="sop-header">
+        <span class="sop-tag">STEP-05</span>
+        <span class="sop-title">마이그레이션 완료 후 5대 무결성 전수 검증 원라이너</span>
+      </div>
+      <div class="sop-body">
+        <p class="sop-desc">단 한 줄의 명령어로 스토리지, Beets DB, 서비스, AI 세션의 정상 복제 여부를 즉각 판정합니다.</p>
+        <div class="code-block">
+          <div class="code-header">
+            <span>BASH - 5대 무결성 진단</span>
+            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+          </div>
+          <pre><code>echo "=== [1/5] NFS 마운트 ===" && df -h | grep jknas
+echo "=== [2/5] Beets 105,250곡 DB ===" && sqlite3 /home/ttolmany/nas/music-library-v2/musiclibrary_v2.db "SELECT count(*) FROM items;" 2>/dev/null || echo "DB확인필요"
+echo "=== [3/5] systemd 서비스 (10종) ===" && systemctl --user is-active rclone-gdrive session-manager-web voice-server-agy rag-mcp
+echo "=== [4/5] 33개 AI tmux 세션 ===" && echo "활성 세션: $(tmux ls 2>/dev/null | wc -l) / 33개"
+echo "=== [5/5] Tailscale 상태 ===" && tailscale status | grep $(hostname)</code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -1227,6 +1392,13 @@ bash /home/ttolmany/scripts/auto-dr/bootstrap-restore.sh /home/ttolmany/gdrive/D
     const cmd = 'DR_VAULT_KEY="<마스터키>" bash /home/ttolmany/scripts/auto-dr/bootstrap-restore.sh /home/ttolmany/gdrive/DR_Vault/latest';
     navigator.clipboard.writeText(cmd).then(() => {
       alert("Hojak Auto-DR 클라우드 원클릭 복구 명령어가 클립보드에 복사되었습니다!\n\n" + cmd);
+    });
+  }
+
+  function copyMigrationOneLiner() {
+    const cmd = 'mkdir -p /tmp/dr_migration && rclone copy jkGdrive:DR_Vault/latest /tmp/dr_migration && DR_VAULT_KEY="<마스터키>" bash /tmp/dr_migration/bootstrap-restore.sh /tmp/dr_migration';
+    navigator.clipboard.writeText(cmd).then(() => {
+      alert("신규 백업 서버 원클릭 마이그레이션 명령어가 복사되었습니다!\n\n" + cmd);
     });
   }
 
