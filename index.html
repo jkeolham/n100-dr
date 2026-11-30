@@ -1073,28 +1073,39 @@ WantedBy=default.target</code></pre>
         <p class="sop-desc">하드웨어 고장, OS 재설치 후 Google Drive의 DR_Vault를 통해 전체 시스템, 설정, AI 세션을 100% 무인 복구합니다.</p>
         
         <div class="callout info">
-          <strong>💡 시크릿 복호화 마스터 키 안내:</strong><br>
-          시크릿 아카이브는 마스터 키(<code>~/.config/auto-dr/dr_vault.key</code>)로 암호화되어 있습니다. 새 서버에서는 환경변수 <code>DR_VAULT_KEY</code>로 키를 전달하면 SSH 키, rclone 설정, 텔레그램 토큰까지 한 번에 복원됩니다.
+          <strong>💡 마스터키 동작 원칙 & 편의 꿀팁:</strong><br>
+          • <strong>기존 N100 로컬 복구 시:</strong> <code>~/.config/auto-dr/dr_vault.key</code>가 이미 존재하므로 마스터키를 적을 필요 없이 즉시 실행됩니다.<br>
+          • <strong>신규 백업 머신 1회 등록 꿀팁 (추천):</strong> 새 머신에서 최초 1회만 키 파일을 등록해두면, 복구 명령 실행 시 <code>DR_VAULT_KEY</code>를 매번 적을 필요 없이 <strong>단 한 줄</strong>로 깔끔하게 실행됩니다.<br>
+          • <strong>무손실 복원 안전성:</strong> 키가 없거나 틀려도 Beets DB(105,250곡), 스크립트, 세션 33개 등 코어 자산 99.9%는 무조건 100% 정상 복구됩니다 (시크릿 복호화만 건너뜀).
         </div>
 
         <div class="code-block">
           <div class="code-header">
-            <span>BASH - 원클릭 복구 실행 (권장)</span>
+            <span>BASH - [추천] 새 머신에서 1회 키 등록 후 단 한 줄 원클릭 복구</span>
             <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
           </div>
-          <pre><code># 1. 새 서버에서 rclone으로 최신 DR 스냅샷 다운로드
-rclone copy jkGdrive:DR_Vault/latest /tmp/dr_latest
+          <pre><code># 1. (최초 1회) 마스터키 사전 등록
+mkdir -p ~/.config/auto-dr && echo "<보관된_마스터키>" > ~/.config/auto-dr/dr_vault.key && chmod 600 ~/.config/auto-dr/dr_vault.key
 
-# 2. 마스터 키를 지정하여 원클릭 부트스트랩 복원 실행
+# 2. 클라우드 최신 스냅샷 다운로드 및 단 한 줄 원클릭 무인 복원 실행
+mkdir -p /tmp/dr_latest && rclone copy jkGdrive:DR_Vault/latest /tmp/dr_latest && bash /tmp/dr_latest/bootstrap-restore.sh /tmp/dr_latest</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>BASH - [대안] 키 파일 없이 인라인 환경변수로 즉시 실행</span>
+            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+          </div>
+          <pre><code>mkdir -p /tmp/dr_latest && rclone copy jkGdrive:DR_Vault/latest /tmp/dr_latest
 DR_VAULT_KEY="<보관된_마스터키>" bash /tmp/dr_latest/bootstrap-restore.sh /tmp/dr_latest</code></pre>
         </div>
 
         <div class="code-block">
           <div class="code-header">
-            <span>BASH - N100 로컬에서 직접 복원 시</span>
+            <span>BASH - [N100 로컬] 기존 서버에서 롤백 복원 시 (마스터키 입력 불필요)</span>
             <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
           </div>
-          <pre><code># N100 머신에 마스터 키가 이미 존재하는 경우
+          <pre><code># N100에는 로컬 키가 이미 존재하므로 키 입력 없이 바로 실행
 bash /home/ttolmany/scripts/auto-dr/bootstrap-restore.sh /home/ttolmany/gdrive/DR_Vault/latest</code></pre>
         </div>
       </div>
@@ -1177,20 +1188,35 @@ sudo tailscale up --hostname=jkeol-ubuntu-backup</code></pre>
       <div class="sop-body">
         <p class="sop-desc">구글 드라이브 최신 스냅샷을 수신하여 인프라, 설정, 세션 33개를 무인으로 자동 복원합니다.</p>
 
-        <div class="code-block">
-          <div class="code-header">
-            <span>BASH - [방식 A] rclone 연동된 환경에서 원클릭 파이프라인 (권장)</span>
-            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
-          </div>
-          <pre><code># 임시 폴더에 최신 스냅샷 다운로드 후 원클릭 부트스트랩 복원 실행
-mkdir -p /tmp/dr_migration && \
-rclone copy jkGdrive:DR_Vault/latest /tmp/dr_migration && \
-DR_VAULT_KEY="<마스터키>" bash /tmp/dr_migration/bootstrap-restore.sh /tmp/dr_migration</code></pre>
+        <div class="callout info">
+          <strong>💡 마스터키 사전 배치 팁 (매우 권장):</strong><br>
+          새 머신에서 복원 명령어를 치기 전 마스터키를 한 번만 등록해두면, 복원 실행 시 <code>DR_VAULT_KEY</code>를 인라인으로 치는 번거로움 없이 <strong>단 한 줄의 명령어</strong>로 전체 시스템이 복원됩니다.
         </div>
 
         <div class="code-block">
           <div class="code-header">
-            <span>BASH - [방식 B] rclone 미연동 새 머신에서 웹 다운로드 수동 실행</span>
+            <span>BASH - [추천] 마스터키 1회 등록 후 원클릭 마이그레이션 실행</span>
+            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+          </div>
+          <pre><code># 1. 새 머신에 마스터키 1회 사전 등록 (600 권한)
+mkdir -p ~/.config/auto-dr && echo "<보관된_마스터키>" > ~/.config/auto-dr/dr_vault.key && chmod 600 ~/.config/auto-dr/dr_vault.key
+
+# 2. 클라우드 스냅샷 다운로드 및 단 한 줄 무인 복원 실행
+mkdir -p /tmp/dr_migration && rclone copy jkGdrive:DR_Vault/latest /tmp/dr_migration && bash /tmp/dr_migration/bootstrap-restore.sh /tmp/dr_migration</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>BASH - [대안 A] 키 파일 없이 인라인 환경변수로 직접 실행</span>
+            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+          </div>
+          <pre><code>mkdir -p /tmp/dr_migration && rclone copy jkGdrive:DR_Vault/latest /tmp/dr_migration
+DR_VAULT_KEY="<보관된_마스터키>" bash /tmp/dr_migration/bootstrap-restore.sh /tmp/dr_migration</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>BASH - [대안 B] rclone 미연동 새 머신에서 웹 다운로드 수동 실행</span>
             <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
           </div>
           <pre><code># 웹 브라우저에서 Google Drive 'DR_Vault/latest' 3개 파일 다운로드 후:
@@ -1198,7 +1224,7 @@ DR_VAULT_KEY="<마스터키>" bash /tmp/dr_migration/bootstrap-restore.sh /tmp/d
 
 cd /tmp/dr_migration
 tar -xzf core-snapshot-latest.tar.gz scripts/auto-dr/bootstrap-restore.sh
-DR_VAULT_KEY="<마스터키>" bash scripts/auto-dr/bootstrap-restore.sh /tmp/dr_migration</code></pre>
+bash scripts/auto-dr/bootstrap-restore.sh /tmp/dr_migration</code></pre>
         </div>
       </div>
     </div>
@@ -1389,16 +1415,16 @@ echo "=== [5/5] Tailscale 상태 ===" && tailscale status | grep $(hostname)</co
   }
 
   function copyAutoDrRestore() {
-    const cmd = 'DR_VAULT_KEY="<마스터키>" bash /home/ttolmany/scripts/auto-dr/bootstrap-restore.sh /home/ttolmany/gdrive/DR_Vault/latest';
+    const cmd = 'bash /home/ttolmany/scripts/auto-dr/bootstrap-restore.sh /home/ttolmany/gdrive/DR_Vault/latest';
     navigator.clipboard.writeText(cmd).then(() => {
-      alert("Hojak Auto-DR 클라우드 원클릭 복구 명령어가 클립보드에 복사되었습니다!\n\n" + cmd);
+      alert("Hojak Auto-DR 클라우드 원클릭 복구 명령어가 복사되었습니다!\n(N100 로컬 키 자동 인식)\n\n" + cmd);
     });
   }
 
   function copyMigrationOneLiner() {
-    const cmd = 'mkdir -p /tmp/dr_migration && rclone copy jkGdrive:DR_Vault/latest /tmp/dr_migration && DR_VAULT_KEY="<마스터키>" bash /tmp/dr_migration/bootstrap-restore.sh /tmp/dr_migration';
+    const cmd = 'mkdir -p /tmp/dr_migration && rclone copy jkGdrive:DR_Vault/latest /tmp/dr_migration && bash /tmp/dr_migration/bootstrap-restore.sh /tmp/dr_migration';
     navigator.clipboard.writeText(cmd).then(() => {
-      alert("신규 백업 서버 원클릭 마이그레이션 명령어가 복사되었습니다!\n\n" + cmd);
+      alert("신규 백업 서버 원클릭 마이그레이션 명령어가 복사되었습니다!\n\n💡 팁: 새 머신에서 최초 1회 아래 키 등록 후 실행하시면 단 한 줄로 완료됩니다:\nmkdir -p ~/.config/auto-dr && echo \"<마스터키>\" > ~/.config/auto-dr/dr_vault.key && chmod 600 ~/.config/auto-dr/dr_vault.key\n\n" + cmd);
     });
   }
 
