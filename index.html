@@ -567,7 +567,8 @@
       </div>
     </div>
     <div class="top-actions">
-      <button class="btn btn-primary" onclick="copyRebootRestore()">📋 원클릭 복구 명령 복사</button>
+      <button class="btn btn-primary" onclick="copyAutoDrRestore()">☁️ 클라우드 원클릭 복구</button>
+      <button class="btn" onclick="copyRebootRestore()">⚡ 로컬 재부팅 복구</button>
       <button class="btn" onclick="lockScreen()">🔒 잠금</button>
     </div>
   </header>
@@ -595,6 +596,7 @@
   <!-- 탭 네비게이션 -->
   <div class="nav-tabs">
     <button class="tab-btn active" onclick="switchTab('sop')">⚡ 긴급 복구 SOP</button>
+    <button class="tab-btn" onclick="switchTab('cloud-dr')">☁️ 클라우드 DR Vault 백업 & 복원</button>
     <button class="tab-btn" onclick="switchTab('inventory')">📋 전수 인벤토리</button>
     <button class="tab-btn" onclick="switchTab('sessions')">🤖 33개 AI 세션 복원</button>
     <button class="tab-btn" onclick="switchTab('configs')">🛠️ 설정 파일 전문</button>
@@ -1008,6 +1010,112 @@ WantedBy=default.target</code></pre>
       </div>
     </div>
   </div>
+
+  <!-- [탭 5] 클라우드 DR Vault 백업 & 복원 -->
+  <div id="tab-cloud-dr" class="tab-pane">
+    <!-- DR Vault 개요 -->
+    <div class="sop-card">
+      <div class="sop-header">
+        <span class="sop-tag" style="background: rgba(57, 197, 207, 0.2); color: var(--cyan); border-color: rgba(57, 197, 207, 0.4);">CLOUD DR</span>
+        <span class="sop-title">Google Drive 5TB DR Vault 저장소 현황</span>
+      </div>
+      <div class="sop-body">
+        <p class="sop-desc">N100의 4.4TB 대용량 음원 바이너리는 JKNAS에 안전하게 분리되어 있으며, 시스템의 핵심 두뇌 자산(105,250곡 Beets SQLite DB, 로컬 스크립트, 크론탭, systemd 유닛, AI 에이전트 메모리)만을 Google Drive에 166MB 초경량 스냅샷으로 일일 자동 백업합니다.</p>
+        
+        <table class="inv-table" style="margin-top: 14px;">
+          <thead>
+            <tr>
+              <th>저장소 / 아카이브</th>
+              <th>내용 및 대상</th>
+              <th>용량 / 암호화</th>
+              <th>보관 정책</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">core-snapshot-latest.tar.gz</td>
+              <td>Beets DB(177MB), ~/scripts(42MB), systemd 유닛 10종, Claude/Gemini 메모리, 프로젝트 소스</td>
+              <td><span class="badge badge-active">166.85 MB</span> (tar.gz)</td>
+              <td>DR_Vault/latest/ 상시 갱신</td>
+            </tr>
+            <tr>
+              <td class="mono">secrets-snapshot-latest.tar.gz.enc</td>
+              <td>~/.ssh 키, rclone.conf (OAuth 토큰), 텔레그램 봇 토큰</td>
+              <td><span class="badge badge-active">5.56 KB</span> (AES-256)</td>
+              <td>OpenSSL AES-256-CBC (PBKDF2)</td>
+            </tr>
+            <tr>
+              <td class="mono">manifest.json</td>
+              <td>각 아카이브 SHA256 체크섬, 파일 크기, Beets 105,250곡 통계, 활성 크론 11개 기록</td>
+              <td>JSON 무결성 검증</td>
+              <td>스냅샷마다 생성</td>
+            </tr>
+            <tr>
+              <td class="mono">자동 백업 스케줄</td>
+              <td>crontab: 매일 새벽 04:30 KST 자동 실행</td>
+              <td>소요 시간: 약 72초</td>
+              <td>30일 경과분 자동 로테이션</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 원클릭 복구 SOP -->
+    <div class="sop-card">
+      <div class="sop-header">
+        <span class="sop-tag">RESTORE</span>
+        <span class="sop-title">새 우분투 머신 / 재해 발생 시 원클릭 복구 절차</span>
+      </div>
+      <div class="sop-body">
+        <p class="sop-desc">하드웨어 고장, OS 재설치 후 Google Drive의 DR_Vault를 통해 전체 시스템, 설정, AI 세션을 100% 무인 복구합니다.</p>
+        
+        <div class="callout info">
+          <strong>💡 시크릿 복호화 마스터 키 안내:</strong><br>
+          시크릿 아카이브는 마스터 키(<code>~/.config/auto-dr/dr_vault.key</code>)로 암호화되어 있습니다. 새 서버에서는 환경변수 <code>DR_VAULT_KEY</code>로 키를 전달하면 SSH 키, rclone 설정, 텔레그램 토큰까지 한 번에 복원됩니다.
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>BASH - 원클릭 복구 실행 (권장)</span>
+            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+          </div>
+          <pre><code># 1. 새 서버에서 rclone으로 최신 DR 스냅샷 다운로드
+rclone copy jkGdrive:DR_Vault/latest /tmp/dr_latest
+
+# 2. 마스터 키를 지정하여 원클릭 부트스트랩 복원 실행
+DR_VAULT_KEY="<보관된_마스터키>" bash /tmp/dr_latest/bootstrap-restore.sh /tmp/dr_latest</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>BASH - N100 로컬에서 직접 복원 시</span>
+            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+          </div>
+          <pre><code># N100 머신에 마스터 키가 이미 존재하는 경우
+bash /home/ttolmany/scripts/auto-dr/bootstrap-restore.sh /home/ttolmany/gdrive/DR_Vault/latest</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- 수동 스냅샷 생성 -->
+    <div class="sop-card">
+      <div class="sop-header">
+        <span class="sop-tag">BACKUP</span>
+        <span class="sop-title">즉시 수동 스냅샷 백업 실행</span>
+      </div>
+      <div class="sop-body">
+        <p class="sop-desc">주요 인프라 변경, 신규 AI 세션 생성 직후 즉시 클라우드에 최신 스냅샷을 생성할 때 실행합니다.</p>
+        <div class="code-block">
+          <div class="code-header">
+            <span>BASH</span>
+            <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+          </div>
+          <pre><code>/usr/bin/python3 /home/ttolmany/scripts/auto-dr/backup-snapshot.py</code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -1112,6 +1220,13 @@ WantedBy=default.target</code></pre>
         btn.innerText = originalText;
         btn.style.background = "";
       }, 2000);
+    });
+  }
+
+  function copyAutoDrRestore() {
+    const cmd = 'DR_VAULT_KEY="<마스터키>" bash /home/ttolmany/scripts/auto-dr/bootstrap-restore.sh /home/ttolmany/gdrive/DR_Vault/latest';
+    navigator.clipboard.writeText(cmd).then(() => {
+      alert("Hojak Auto-DR 클라우드 원클릭 복구 명령어가 클립보드에 복사되었습니다!\n\n" + cmd);
     });
   }
 
